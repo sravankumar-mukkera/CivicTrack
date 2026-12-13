@@ -41,6 +41,9 @@ class Issue(models.Model):
         default=Category.OTHER,
     )
 
+    country = models.CharField(max_length=100, blank=True, default='')
+    state = models.CharField(max_length=100, blank=True, default='')
+    city = models.CharField(max_length=100, blank=True, default='')
     ward = models.CharField(max_length=100, blank=True, default='')
     location = models.CharField(max_length=255, blank=True, default='')
     image_url = models.URLField(blank=True, null=True)

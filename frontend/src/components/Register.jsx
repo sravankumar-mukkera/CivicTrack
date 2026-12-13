@@ -1,17 +1,25 @@
 import { useEffect, useState } from 'react';
 import { issuesApi } from '../api/api';
 import { useAuth } from '../context/useAuth';
+import AreaFields from './AreaFields';
 import RevealableInput from './RevealableInput';
-import WardField from './WardField';
 
 function Register({ onNavigate }) {
   const { register, setAuthNotice } = useAuth();
-  const [wards, setWards] = useState([]);
+  const [locations, setLocations] = useState({
+    countries: [],
+    states: [],
+    cities: [],
+    wards: [],
+  });
   const [formData, setFormData] = useState({
     username: '',
     first_name: '',
     last_name: '',
     email: '',
+    country: '',
+    state: '',
+    city: '',
     ward: '',
     password: '',
     confirmPassword: '',
@@ -23,10 +31,10 @@ function Register({ onNavigate }) {
   useEffect(() => {
     let active = true;
     issuesApi
-      .getWards()
-      .then((list) => {
-        if (active && Array.isArray(list)) {
-          setWards(list);
+      .getLocations()
+      .then((data) => {
+        if (active && data) {
+          setLocations(data);
         }
       })
       .catch(() => {});
@@ -37,6 +45,11 @@ function Register({ onNavigate }) {
 
   const handleChange = (field) => (event) => {
     setFormData((prev) => ({ ...prev, [field]: event.target.value }));
+    setFieldErrors((prev) => ({ ...prev, [field]: '' }));
+  };
+
+  const handleAreaChange = (field, value) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
     setFieldErrors((prev) => ({ ...prev, [field]: '' }));
   };
 
@@ -62,6 +75,9 @@ function Register({ onNavigate }) {
         first_name: formData.first_name.trim(),
         last_name: formData.last_name.trim(),
         email: formData.email.trim(),
+        country: formData.country.trim(),
+        state: formData.state.trim(),
+        city: formData.city.trim(),
         ward: formData.ward.trim(),
         password: formData.password,
       });
@@ -82,7 +98,7 @@ function Register({ onNavigate }) {
     <div className="auth-container">
       <div className="auth-card">
         <h2>Create Account</h2>
-        <p>Join CivicTrack as a resident to report and track issues</p>
+        <p>Join CivicTrack as a resident to report and track issues in your area</p>
 
         {error && (
           <div className="alert alert-error" role="alert">
@@ -139,37 +155,31 @@ function Register({ onNavigate }) {
             </div>
           </div>
 
-          <div className="form-row-2">
-            <div className="form-group">
-              <label htmlFor="reg-email">Email Address (Optional)</label>
-              <input
-                id="reg-email"
-                type="email"
-                placeholder="Enter your email"
-                value={formData.email}
-                onChange={handleChange('email')}
-                autoComplete="email"
-                disabled={loading}
-              />
-              {fieldErrors.email && (
-                <span className="field-error" role="alert">{fieldErrors.email}</span>
-              )}
-            </div>
-
-            <WardField
-              id="reg-ward"
-              label="Ward (Optional)"
-              wards={wards}
-              value={formData.ward}
-              onChange={(val) => {
-                setFormData((prev) => ({ ...prev, ward: val }));
-                setFieldErrors((prev) => ({ ...prev, ward: '' }));
-              }}
+          <div className="form-group">
+            <label htmlFor="reg-email">Email Address (Optional)</label>
+            <input
+              id="reg-email"
+              type="email"
+              placeholder="Enter your email"
+              value={formData.email}
+              onChange={handleChange('email')}
+              autoComplete="email"
               disabled={loading}
-              emptyLabel="Select your ward"
-              error={fieldErrors.ward}
             />
+            {fieldErrors.email && (
+              <span className="field-error" role="alert">{fieldErrors.email}</span>
+            )}
           </div>
+
+          <AreaFields
+            idPrefix="reg"
+            locations={locations}
+            values={formData}
+            onFieldChange={handleAreaChange}
+            disabled={loading}
+            optionalSuffix=" (Optional)"
+            fieldErrors={fieldErrors}
+          />
 
           <RevealableInput
             id="reg-password"

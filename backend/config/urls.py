@@ -17,7 +17,7 @@ Including another URLconf
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
-from issues.views import WardListView
+from issues.views import LocationOptionsView, WardListView
 
 
 def health_check(_request):
@@ -29,6 +29,7 @@ urlpatterns = [
     path('health/', health_check, name='health-check'),
     path('admin/', admin.site.urls),
     path('api/wards/', WardListView.as_view(), name='ward-list'),
+    path('api/locations/', LocationOptionsView.as_view(), name='location-options'),
     path('api/issues/', include('issues.urls')),
     path('api/accounts/', include('accounts.urls')),
     path('api/users/', include('accounts.urls')),

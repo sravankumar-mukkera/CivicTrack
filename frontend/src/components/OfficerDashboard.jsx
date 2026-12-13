@@ -57,8 +57,14 @@ function OfficerDashboard({ onNavigate }) {
 
         <div className="page-header-actions">
           <div className="officer-dept-badge">
-            <span>Department:</span>
-            <strong>{user?.department || 'All Departments'}</strong>
+            <span>Scope:</span>
+            <strong>
+              {[
+                user?.department || 'All Departments',
+                [user?.ward, user?.city, user?.state, user?.country].filter(Boolean).join(', ') ||
+                  'All Areas',
+              ].join(' · ')}
+            </strong>
           </div>
           <button
             type="button"

@@ -83,9 +83,18 @@ class Command(BaseCommand):
                 'first_name': 'Ananya',
                 'last_name': 'Rao',
                 'role': User.Role.RESIDENT,
+                'country': 'India',
+                'state': 'Telangana',
+                'city': 'Hyderabad',
                 'ward': 'Kondapur',
             },
         )
+        if not ananya.country:
+            ananya.country = 'India'
+            ananya.state = 'Telangana'
+            ananya.city = 'Hyderabad'
+            ananya.ward = ananya.ward or 'Kondapur'
+            ananya.save()
         if created_a or not ananya.has_usable_password():
             ananya.set_password('secret123')
             ananya.save()
@@ -97,9 +106,17 @@ class Command(BaseCommand):
                 'first_name': 'Vikram',
                 'last_name': 'Nair',
                 'role': User.Role.OFFICER,
+                'country': 'India',
+                'state': 'Telangana',
+                'city': 'Hyderabad',
                 'department': 'Public Works',
             },
         )
+        if not vikram.country:
+            vikram.country = 'India'
+            vikram.state = 'Telangana'
+            vikram.city = 'Hyderabad'
+            vikram.save()
         if created_v or not vikram.has_usable_password():
             vikram.set_password('secret123')
             vikram.save()
@@ -165,6 +182,9 @@ class Command(BaseCommand):
                         f'(case #{global_index}).'
                     ),
                     category=category,
+                    country='India',
+                    state='Telangana',
+                    city='Hyderabad',
                     ward=ward,
                     location=f'{ward} Main Road',
                     image_url=f'https://picsum.photos/seed/civictrack-{global_index}/800/450',

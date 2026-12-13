@@ -17,11 +17,17 @@ function ResidentDashboard({ onNavigate, isPublicView = false }) {
   const [page, setPage] = useState(1);
 
   const [wards, setWards] = useState([]);
+  const [cities, setCities] = useState([]);
+  const [states, setStates] = useState([]);
+  const [countries, setCountries] = useState([]);
   const [flaggedIssues, setFlaggedIssues] = useState([]);
   const [flaggedAuthRequired, setFlaggedAuthRequired] = useState(false);
 
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [countryFilter, setCountryFilter] = useState('');
+  const [stateFilter, setStateFilter] = useState('');
+  const [cityFilter, setCityFilter] = useState('');
   const [wardFilter, setWardFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
@@ -42,11 +48,13 @@ function ResidentDashboard({ onNavigate, isPublicView = false }) {
   useEffect(() => {
     let active = true;
     issuesApi
-      .getWards()
-      .then((list) => {
-        if (active && Array.isArray(list)) {
-          setWards(list);
-        }
+      .getLocations()
+      .then((data) => {
+        if (!active || !data) return;
+        setCountries(Array.isArray(data.countries) ? data.countries : []);
+        setStates(Array.isArray(data.states) ? data.states : []);
+        setCities(Array.isArray(data.cities) ? data.cities : []);
+        setWards(Array.isArray(data.wards) ? data.wards : []);
       })
       .catch(() => {});
     return () => {
@@ -87,6 +95,9 @@ function ResidentDashboard({ onNavigate, isPublicView = false }) {
         const data = await issuesApi.list({
           page,
           category: categoryFilter,
+          country: countryFilter,
+          state: stateFilter,
+          city: cityFilter,
           ward: wardFilter,
           status: statusFilter,
           priority: priorityFilter,
@@ -121,6 +132,9 @@ function ResidentDashboard({ onNavigate, isPublicView = false }) {
   }, [
     page,
     categoryFilter,
+    countryFilter,
+    stateFilter,
+    cityFilter,
     wardFilter,
     statusFilter,
     priorityFilter,
@@ -180,6 +194,9 @@ function ResidentDashboard({ onNavigate, isPublicView = false }) {
     setPage(1);
     setSearch('');
     setCategoryFilter('');
+    setCountryFilter('');
+    setStateFilter('');
+    setCityFilter('');
     setWardFilter('');
     setStatusFilter('');
     setPriorityFilter('');
@@ -301,6 +318,45 @@ function ResidentDashboard({ onNavigate, isPublicView = false }) {
         </select>
 
         <select
+          value={countryFilter}
+          onChange={(e) => updateFilter(setCountryFilter)(e.target.value)}
+          aria-label="Filter by country"
+        >
+          <option value="">All Countries</option>
+          {countries.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={stateFilter}
+          onChange={(e) => updateFilter(setStateFilter)(e.target.value)}
+          aria-label="Filter by state"
+        >
+          <option value="">All States</option>
+          {states.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={cityFilter}
+          onChange={(e) => updateFilter(setCityFilter)(e.target.value)}
+          aria-label="Filter by city"
+        >
+          <option value="">All Cities</option>
+          {cities.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+
+        <select
           value={wardFilter}
           onChange={(e) => updateFilter(setWardFilter)(e.target.value)}
           aria-label="Filter by ward"
@@ -362,6 +418,9 @@ function ResidentDashboard({ onNavigate, isPublicView = false }) {
 
         {(search ||
           categoryFilter ||
+          countryFilter ||
+          stateFilter ||
+          cityFilter ||
           wardFilter ||
           statusFilter ||
           priorityFilter ||

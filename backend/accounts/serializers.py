@@ -18,6 +18,9 @@ class UserSerializer(serializers.ModelSerializer):
             'role',
             'user_type',
             'is_officer',
+            'country',
+            'state',
+            'city',
             'ward',
             'department',
         ]
@@ -27,6 +30,9 @@ class RegisterSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(required=False, allow_blank=True, default='')
     first_name = serializers.CharField(required=False, allow_blank=True, default='')
     last_name = serializers.CharField(required=False, allow_blank=True, default='')
+    country = serializers.CharField(required=False, allow_blank=True, allow_null=True, default='')
+    state = serializers.CharField(required=False, allow_blank=True, allow_null=True, default='')
+    city = serializers.CharField(required=False, allow_blank=True, allow_null=True, default='')
     ward = serializers.CharField(required=False, allow_blank=True, allow_null=True, default='')
     password = serializers.CharField(write_only=True, min_length=8)
 
@@ -39,6 +45,9 @@ class RegisterSerializer(serializers.ModelSerializer):
             'password',
             'first_name',
             'last_name',
+            'country',
+            'state',
+            'city',
             'ward',
         ]
 
@@ -51,10 +60,16 @@ class RegisterSerializer(serializers.ModelSerializer):
         return normalized
 
     def create(self, validated_data):
+        country = (validated_data.pop('country', '') or '').strip() or None
+        state = (validated_data.pop('state', '') or '').strip() or None
+        city = (validated_data.pop('city', '') or '').strip() or None
         ward = (validated_data.pop('ward', '') or '').strip() or None
         user = User.objects.create_user(
             **validated_data,
             role=User.Role.RESIDENT,
+            country=country,
+            state=state,
+            city=city,
             ward=ward,
         )
         return user

@@ -1,14 +1,24 @@
 import { useEffect, useState } from 'react';
 import { issuesApi } from '../api/api';
 import { ISSUE_CATEGORIES } from '../constants/issues';
-import WardField from './WardField';
+import { useAuth } from '../context/useAuth';
+import AreaFields from './AreaFields';
 
 function ReportIssue({ onNavigate }) {
-  const [wards, setWards] = useState([]);
+  const { user } = useAuth();
+  const [locations, setLocations] = useState({
+    countries: [],
+    states: [],
+    cities: [],
+    wards: [],
+  });
   const [formData, setFormData] = useState({
     title: '',
     category: 'Roads',
-    ward: '',
+    country: user?.country || '',
+    state: user?.state || '',
+    city: user?.city || '',
+    ward: user?.ward || '',
     description: '',
     imageUrl: '',
     distance_km: '1.00',
@@ -22,13 +32,10 @@ function ReportIssue({ onNavigate }) {
   useEffect(() => {
     let active = true;
     issuesApi
-      .getWards()
-      .then((list) => {
-        if (active && Array.isArray(list)) {
-          setWards(list);
-          if (list.length > 0) {
-            setFormData((prev) => (prev.ward ? prev : { ...prev, ward: list[0] }));
-          }
+      .getLocations()
+      .then((data) => {
+        if (active && data) {
+          setLocations(data);
         }
       })
       .catch(() => {});
@@ -44,6 +51,11 @@ function ReportIssue({ onNavigate }) {
     setFieldErrors((prev) => ({ ...prev, [field]: '' }));
   };
 
+  const handleAreaChange = (field, value) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFieldErrors((prev) => ({ ...prev, [field]: '' }));
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
@@ -54,8 +66,11 @@ function ReportIssue({ onNavigate }) {
       const payload = {
         title: formData.title.trim(),
         category: formData.category,
+        country: formData.country.trim(),
+        state: formData.state.trim(),
+        city: formData.city.trim(),
         ward: formData.ward.trim(),
-        location: formData.ward.trim(),
+        location: formData.ward.trim() || formData.city.trim(),
         description: formData.description.trim(),
         severity: Number(formData.severity) || 3.0,
         distance_km: Number(formData.distance_km || 0).toFixed(2),
@@ -84,7 +99,7 @@ function ReportIssue({ onNavigate }) {
         <div>
           <h1>Report a Civic Issue</h1>
           <p className="page-subtitle">
-            Provide clear details so municipal officers can verify and route your report.
+            Reports are routed automatically to the local officers assigned to the selected area.
           </p>
         </div>
         <button
@@ -110,7 +125,7 @@ function ReportIssue({ onNavigate }) {
               id="issue-title"
               type="text"
               maxLength={200}
-              placeholder="e.g., Deep pothole near Kondapur bus stop"
+              placeholder="e.g., Deep pothole near bus stop"
               value={formData.title}
               onChange={handleChange('title')}
               disabled={loading}
@@ -141,23 +156,6 @@ function ReportIssue({ onNavigate }) {
               )}
             </div>
 
-            <WardField
-              id="issue-ward"
-              label="Ward"
-              wards={wards}
-              value={formData.ward}
-              onChange={(val) => {
-                setFormData((prev) => ({ ...prev, ward: val }));
-                setFieldErrors((prev) => ({ ...prev, ward: '', location: '' }));
-              }}
-              disabled={loading}
-              required
-              emptyLabel="Select ward"
-              error={fieldErrors.ward || fieldErrors.location}
-            />
-          </div>
-
-          <div className="form-row-2">
             <div className="form-group">
               <label htmlFor="issue-severity">Severity (1.0 - 5.0)</label>
               <input
@@ -174,7 +172,19 @@ function ReportIssue({ onNavigate }) {
                 <span className="field-error" role="alert">{fieldErrors.severity}</span>
               )}
             </div>
+          </div>
 
+          <AreaFields
+            idPrefix="issue"
+            locations={locations}
+            values={formData}
+            onFieldChange={handleAreaChange}
+            disabled={loading}
+            required
+            fieldErrors={fieldErrors}
+          />
+
+          <div className="form-row-2">
             <div className="form-group">
               <label htmlFor="issue-distance">Distance (km)</label>
               <input
@@ -191,6 +201,23 @@ function ReportIssue({ onNavigate }) {
                 <span className="field-error" role="alert">{fieldErrors.distance_km}</span>
               )}
             </div>
+
+            <div className="form-group">
+              <label htmlFor="issue-image-url">Photo URL (Optional)</label>
+              <input
+                id="issue-image-url"
+                type="url"
+                placeholder="https://example.com/issue-photo.jpg"
+                value={formData.imageUrl}
+                onChange={handleChange('imageUrl')}
+                disabled={loading}
+              />
+              {(fieldErrors.imageUrl || fieldErrors.image_url) && (
+                <span className="field-error" role="alert">
+                  {fieldErrors.imageUrl || fieldErrors.image_url}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="form-group">
@@ -205,23 +232,6 @@ function ReportIssue({ onNavigate }) {
             />
             {fieldErrors.description && (
               <span className="field-error" role="alert">{fieldErrors.description}</span>
-            )}
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="issue-image-url">Photo URL (Optional)</label>
-            <input
-              id="issue-image-url"
-              type="url"
-              placeholder="https://example.com/issue-photo.jpg"
-              value={formData.imageUrl}
-              onChange={handleChange('imageUrl')}
-              disabled={loading}
-            />
-            {(fieldErrors.imageUrl || fieldErrors.image_url) && (
-              <span className="field-error" role="alert">
-                {fieldErrors.imageUrl || fieldErrors.image_url}
-              </span>
             )}
           </div>
 

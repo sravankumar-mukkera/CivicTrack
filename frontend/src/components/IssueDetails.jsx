@@ -471,6 +471,12 @@ function IssueDetails({ issueId, initialEdit = false, onNavigate }) {
                 <dd>{issue.ward || issue.location || '—'}</dd>
               </div>
               <div>
+                <dt>City / State / Country</dt>
+                <dd>
+                  {[issue.city, issue.state, issue.country].filter(Boolean).join(', ') || '—'}
+                </dd>
+              </div>
+              <div>
                 <dt>Severity</dt>
                 <dd>{Number(issue.severity ?? 0).toFixed(1)} / 5.0</dd>
               </div>

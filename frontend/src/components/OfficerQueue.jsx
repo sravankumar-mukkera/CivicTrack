@@ -176,8 +176,19 @@ function OfficerQueue({ onNavigate }) {
         <div>
           <h1>Officer Triage Queue</h1>
           <p className="page-subtitle">
-            Showing unassigned reports and issues routed to{' '}
-            <strong>{user?.department || 'your department'}</strong>.
+            Showing unassigned reports and issues matching{' '}
+            <strong>{user?.department || 'your department'}</strong>
+            {[user?.ward, user?.city, user?.state, user?.country].filter(Boolean).length > 0 && (
+              <>
+                {' '}in{' '}
+                <strong>
+                  {[user?.ward, user?.city, user?.state, user?.country]
+                    .filter(Boolean)
+                    .join(', ')}
+                </strong>
+              </>
+            )}
+            .
           </p>
         </div>
 

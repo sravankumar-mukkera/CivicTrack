@@ -64,7 +64,10 @@ function IssueCard({
 
       <div className="issue-meta-grid">
         <span>
-          <strong>Ward:</strong> {issue.ward || issue.location || '—'}
+          <strong>Area:</strong>{' '}
+          {[issue.ward || issue.location, issue.city, issue.state, issue.country]
+            .filter(Boolean)
+            .join(', ') || '—'}
         </span>
         <span>
           <strong>Severity:</strong> {Number(issue.severity ?? 0).toFixed(1)} / 5

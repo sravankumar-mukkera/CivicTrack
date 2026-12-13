@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+from django.contrib.auth import get_user_model
 from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F, Q
 from django.db.models.functions import TruncDate
 from django.shortcuts import get_object_or_404
@@ -20,6 +21,12 @@ from .serializers import (
     UpvoteSerializer,
 )
 
+User = get_user_model()
+
+DEFAULT_COUNTRIES = ['India', 'United States', 'United Kingdom', 'Canada', 'Australia']
+DEFAULT_STATES = ['Telangana', 'Karnataka', 'Maharashtra', 'Tamil Nadu', 'Delhi']
+DEFAULT_CITIES = ['Hyderabad', 'Bengaluru', 'Mumbai', 'Chennai', 'New Delhi']
+
 DEFAULT_WARDS = [
     'Begumpet',
     'Gachibowli',
@@ -28,6 +35,15 @@ DEFAULT_WARDS = [
     'Madhapur',
     'Miyapur',
 ]
+
+CATEGORY_DEPARTMENT_HINTS = {
+    'roads': ('roads', 'public works', 'highways'),
+    'sanitation': ('sanitation', 'waste', 'solid waste', 'public works'),
+    'street lighting': ('street lighting', 'electrical', 'lighting', 'public works'),
+    'drainage': ('drainage', 'stormwater', 'water', 'public works'),
+    'water supply': ('water supply', 'water', 'public works'),
+    'other': ('public works', 'general', 'administration'),
+}
 
 ALLOWED_ORDERING_MAP = {
     'upvotes': 'upvotes_total',
@@ -52,23 +68,73 @@ def _get_accessible_issue(user, pk):
 
 
 def _filter_by_officer_department(queryset, user):
-    """Scope queryset to unassigned issues or issues in the officer's department."""
+    """Scope queryset to the officer's assigned area and department."""
     department = (user.department or '').strip()
-    if not department:
-        return queryset
-    return queryset.filter(
-        Q(department__isnull=True)
-        | Q(department='')
-        | Q(department__iexact=department)
-    )
+    if department:
+        queryset = queryset.filter(
+            Q(department__isnull=True)
+            | Q(department='')
+            | Q(department__iexact=department)
+        )
+
+    for field in ('country', 'state', 'city', 'ward'):
+        user_val = (getattr(user, field, None) or '').strip()
+        if user_val:
+            queryset = queryset.filter(**{f'{field}__iexact': user_val})
+
+    return queryset
 
 
 def _assert_officer_department_access(user, issue):
-    """Prevent an officer from mutating an issue assigned to a different department."""
+    """Prevent an officer from mutating an issue outside their department or area."""
     officer_dept = (user.department or '').strip()
     issue_dept = (issue.department or '').strip()
     if officer_dept and issue_dept and officer_dept.lower() != issue_dept.lower():
         raise PermissionDenied('This issue is assigned to another department.')
+
+    for field in ('country', 'state', 'city', 'ward'):
+        officer_val = (getattr(user, field, None) or '').strip()
+        issue_val = (getattr(issue, field, None) or '').strip()
+        if officer_val and officer_val.lower() != issue_val.lower():
+            raise PermissionDenied(
+                'This issue belongs to a different geographic jurisdiction.'
+            )
+
+
+def _find_local_officer(issue):
+    """Find the most specific active officer covering the issue's area and category."""
+    officers = User.objects.filter(role=User.Role.OFFICER, is_active=True)
+    hints = CATEGORY_DEPARTMENT_HINTS.get((issue.category or '').strip().lower(), ())
+
+    best_officer = None
+    best_score = (-1, -1, -1, -1, -1)
+
+    for officer in officers:
+        matches = True
+        area_specificity = []
+        for field in ('ward', 'city', 'state', 'country'):
+            off_val = (getattr(officer, field, None) or '').strip()
+            iss_val = (getattr(issue, field, None) or '').strip()
+            if off_val:
+                if off_val.lower() != iss_val.lower():
+                    matches = False
+                    break
+                area_specificity.append(1)
+            else:
+                area_specificity.append(0)
+
+        if not matches or not any(area_specificity):
+            continue
+
+        off_dept = (officer.department or '').strip().lower()
+        dept_score = 1 if (off_dept and off_dept in hints) else 0
+        # Score prioritizes department match, then ward > city > state > country specificity
+        score = (dept_score, *area_specificity)
+        if score > best_score:
+            best_score = score
+            best_officer = officer
+
+    return best_officer
 
 
 class WardListView(APIView):
@@ -85,6 +151,38 @@ class WardListView(APIView):
         )
         combined = sorted({*DEFAULT_WARDS, *db_wards})
         return Response(combined, status=status.HTTP_200_OK)
+
+
+class LocationOptionsView(APIView):
+    """Return distinct countries, states, cities, and wards for area selectors."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        def collect(field, defaults):
+            issue_vals = list(
+                Issue.objects.exclude(**{f'{field}__isnull': True})
+                .exclude(**{field: ''})
+                .values_list(field, flat=True)
+                .distinct()
+            )
+            user_vals = list(
+                User.objects.exclude(**{f'{field}__isnull': True})
+                .exclude(**{field: ''})
+                .values_list(field, flat=True)
+                .distinct()
+            )
+            return sorted({*defaults, *issue_vals, *user_vals})
+
+        return Response(
+            {
+                'countries': collect('country', DEFAULT_COUNTRIES),
+                'states': collect('state', DEFAULT_STATES),
+                'cities': collect('city', DEFAULT_CITIES),
+                'wards': collect('ward', DEFAULT_WARDS),
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 # 1. List all issues (paginated) and create a new issue
@@ -120,6 +218,18 @@ class IssueListCreateView(generics.ListCreateAPIView):
         if ward_param:
             queryset = queryset.filter(ward__iexact=ward_param)
 
+        city_param = (self.request.query_params.get('city') or '').strip()
+        if city_param:
+            queryset = queryset.filter(city__iexact=city_param)
+
+        state_param = (self.request.query_params.get('state') or '').strip()
+        if state_param:
+            queryset = queryset.filter(state__iexact=state_param)
+
+        country_param = (self.request.query_params.get('country') or '').strip()
+        if country_param:
+            queryset = queryset.filter(country__iexact=country_param)
+
         status_param = (self.request.query_params.get('status') or '').strip()
         if status_param:
             queryset = queryset.filter(status=status_param)
@@ -141,6 +251,9 @@ class IssueListCreateView(generics.ListCreateAPIView):
             queryset = queryset.filter(
                 Q(title__icontains=search_param)
                 | Q(ward__icontains=search_param)
+                | Q(city__icontains=search_param)
+                | Q(state__icontains=search_param)
+                | Q(country__icontains=search_param)
                 | Q(location__icontains=search_param)
             )
 
@@ -154,13 +267,34 @@ class IssueListCreateView(generics.ListCreateAPIView):
         return [IsAuthenticated()]
 
     def perform_create(self, serializer):
-        issue = serializer.save(created_by=self.request.user)
+        extra = {'created_by': self.request.user}
+        for field in ('country', 'state', 'city', 'ward'):
+            submitted = (serializer.validated_data.get(field) or '').strip()
+            if not submitted:
+                user_val = (getattr(self.request.user, field, None) or '').strip()
+                if user_val:
+                    extra[field] = user_val
+
+        issue = serializer.save(**extra)
+        local_officer = _find_local_officer(issue)
+        if local_officer:
+            issue.assigned_to = local_officer
+            issue.save(update_fields=['assigned_to', 'updated_at'])
+            area_parts = [p for p in (issue.ward, issue.city, issue.state, issue.country) if p]
+            area_label = ', '.join(area_parts) or 'local area'
+            timeline_msg = (
+                f'Issue reported and routed to local officer '
+                f'{local_officer.username} ({area_label}).'
+            )
+        else:
+            timeline_msg = 'Issue reported.'
+
         IssueUpdate.objects.create(
             issue=issue,
             updated_by=self.request.user,
             author_name=self.request.user.username,
             author_role=self.request.user.role,
-            message='Issue reported.',
+            message=timeline_msg,
             old_status=None,
             new_status=issue.status,
             status_after=issue.status,

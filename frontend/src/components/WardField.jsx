@@ -5,16 +5,30 @@ const MANUAL_OPTION = '__manual__';
 function WardField({
   id,
   label,
-  wards = [],
+  wards,
+  options,
   value,
   onChange,
   disabled = false,
   required = false,
-  emptyLabel = 'Select your ward',
+  emptyLabel = 'Select option',
+  manualPlaceholder = 'Type name',
   error = '',
 }) {
+  const list = options ?? wards ?? [];
   const [manualMode, setManualMode] = useState(false);
-  const showManualInput = manualMode || wards.length === 0;
+
+  const isCustomValue =
+    Boolean(value) &&
+    list.length > 0 &&
+    !list.some((item) => item.toLowerCase() === value.toLowerCase());
+
+  const activeManual = manualMode || isCustomValue;
+  const showManualInput = activeManual || list.length === 0;
+
+  const matchedOption = list.find(
+    (item) => item.toLowerCase() === (value || '').toLowerCase()
+  );
 
   const handleSelectChange = (event) => {
     const selected = event.target.value;
@@ -31,18 +45,18 @@ function WardField({
     <div className="form-group">
       <label htmlFor={id}>{label}</label>
 
-      {wards.length > 0 && (
+      {list.length > 0 && (
         <select
           id={id}
-          value={manualMode ? MANUAL_OPTION : value}
+          value={activeManual ? MANUAL_OPTION : matchedOption || ''}
           onChange={handleSelectChange}
           disabled={disabled}
-          required={required && !manualMode}
+          required={required && !activeManual}
         >
           <option value="">{emptyLabel}</option>
-          {wards.map((wardName) => (
-            <option key={wardName} value={wardName}>
-              {wardName}
+          {list.map((item) => (
+            <option key={item} value={item}>
+              {item}
             </option>
           ))}
           <option value={MANUAL_OPTION}>Other (Type manually)</option>
@@ -51,9 +65,9 @@ function WardField({
 
       {showManualInput && (
         <input
-          id={wards.length > 0 ? `${id}-manual` : id}
+          id={list.length > 0 ? `${id}-manual` : id}
           type="text"
-          placeholder="Type ward name"
+          placeholder={manualPlaceholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}

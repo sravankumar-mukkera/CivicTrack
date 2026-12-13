@@ -53,6 +53,12 @@ function Profile({ onNavigate }) {
             <dd>{user.ward || 'Not specified'}</dd>
           </div>
           <div>
+            <dt>City / State / Country</dt>
+            <dd>
+              {[user.city, user.state, user.country].filter(Boolean).join(', ') || 'Not specified'}
+            </dd>
+          </div>
+          <div>
             <dt>Department</dt>
             <dd>{user.department || 'N/A'}</dd>
           </div>

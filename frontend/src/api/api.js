@@ -235,6 +235,9 @@ export const issuesApi = {
   getWards() {
     return apiRequest('wards/');
   },
+  getLocations() {
+    return apiRequest('locations/');
+  },
   list(params = {}) {
     const query = new URLSearchParams();
     Object.entries(params).forEach(([key, value]) => {
