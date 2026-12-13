@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { issuesApi } from '../api/api';
 import { ISSUE_CATEGORIES } from '../constants/issues';
+import WardField from './WardField';
 
 function ReportIssue({ onNavigate }) {
   const [wards, setWards] = useState([]);
@@ -140,40 +141,20 @@ function ReportIssue({ onNavigate }) {
               )}
             </div>
 
-            <div className="form-group">
-              <label htmlFor="issue-ward">Ward</label>
-              {wards.length > 0 ? (
-                <select
-                  id="issue-ward"
-                  value={formData.ward}
-                  onChange={handleChange('ward')}
-                  disabled={loading}
-                  required
-                >
-                  <option value="">Select ward</option>
-                  {wards.map((w) => (
-                    <option key={w} value={w}>
-                      {w}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  id="issue-ward"
-                  type="text"
-                  placeholder="Ward name"
-                  value={formData.ward}
-                  onChange={handleChange('ward')}
-                  disabled={loading}
-                  required
-                />
-              )}
-              {(fieldErrors.ward || fieldErrors.location) && (
-                <span className="field-error" role="alert">
-                  {fieldErrors.ward || fieldErrors.location}
-                </span>
-              )}
-            </div>
+            <WardField
+              id="issue-ward"
+              label="Ward"
+              wards={wards}
+              value={formData.ward}
+              onChange={(val) => {
+                setFormData((prev) => ({ ...prev, ward: val }));
+                setFieldErrors((prev) => ({ ...prev, ward: '', location: '' }));
+              }}
+              disabled={loading}
+              required
+              emptyLabel="Select ward"
+              error={fieldErrors.ward || fieldErrors.location}
+            />
           </div>
 
           <div className="form-row-2">

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { issuesApi } from '../api/api';
 import { useAuth } from '../context/useAuth';
 import RevealableInput from './RevealableInput';
+import WardField from './WardField';
 
 function Register({ onNavigate }) {
   const { register, setAuthNotice } = useAuth();
@@ -155,22 +156,19 @@ function Register({ onNavigate }) {
               )}
             </div>
 
-            <div className="form-group">
-              <label htmlFor="reg-ward">Ward (Optional)</label>
-              <select
-                id="reg-ward"
-                value={formData.ward}
-                onChange={handleChange('ward')}
-                disabled={loading}
-              >
-                <option value="">Select your ward</option>
-                {wards.map((wardName) => (
-                  <option key={wardName} value={wardName}>
-                    {wardName}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <WardField
+              id="reg-ward"
+              label="Ward (Optional)"
+              wards={wards}
+              value={formData.ward}
+              onChange={(val) => {
+                setFormData((prev) => ({ ...prev, ward: val }));
+                setFieldErrors((prev) => ({ ...prev, ward: '' }));
+              }}
+              disabled={loading}
+              emptyLabel="Select your ward"
+              error={fieldErrors.ward}
+            />
           </div>
 
           <RevealableInput
