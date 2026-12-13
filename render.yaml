@@ -1,0 +1,34 @@
+databases:
+  - name: civictrack-db
+    plan: free
+    databaseName: civictrack
+    user: civictrack_user
+
+services:
+  - type: web
+    name: civictrack-backend
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: bash build.sh
+    startCommand: gunicorn config.wsgi:application
+    healthCheckPath: /health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.2"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: ALLOWED_HOSTS
+        value: ".onrender.com,localhost,127.0.0.1"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: civictrack-db
+          property: connectionString
+      - key: CORS_ALLOWED_ORIGINS
+        value: "https://your-frontend.vercel.app"
+      - key: CORS_ALLOW_VERCEL_PREVIEWS
+        value: "True"
+      - key: CSRF_TRUSTED_ORIGINS
+        value: "https://your-frontend.vercel.app"
