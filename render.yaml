@@ -34,3 +34,9 @@ services:
         value: "https://your-frontend.vercel.app"
       - key: OFFICER_INVITE_CODE
         sync: false
+      - key: DJANGO_SUPERUSER_USERNAME
+        sync: false
+      - key: DJANGO_SUPERUSER_EMAIL
+        sync: false
+      - key: DJANGO_SUPERUSER_PASSWORD
+        sync: false

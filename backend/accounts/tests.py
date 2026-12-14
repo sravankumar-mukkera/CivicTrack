@@ -1,4 +1,8 @@
+import os
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
@@ -171,3 +175,31 @@ class AccountsAuthTests(APITestCase):
                 response.headers.get('Access-Control-Allow-Origin'),
                 origin,
             )
+
+    def test_ensure_superuser_is_idempotent_with_env_vars(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop('DJANGO_SUPERUSER_USERNAME', None)
+            os.environ.pop('DJANGO_SUPERUSER_PASSWORD', None)
+            call_command('ensure_superuser')
+            self.assertFalse(User.objects.filter(is_superuser=True).exists())
+
+        with patch.dict(
+            os.environ,
+            {
+                'DJANGO_SUPERUSER_USERNAME': 'site_owner',
+                'DJANGO_SUPERUSER_EMAIL': 'owner@civictrack.local',
+                'DJANGO_SUPERUSER_PASSWORD': 'OwnerStrongPass123!',
+            },
+            clear=False,
+        ):
+            call_command('ensure_superuser')
+            owner = User.objects.get(username='site_owner')
+            self.assertTrue(owner.is_superuser)
+            self.assertTrue(owner.is_staff)
+            self.assertTrue(owner.check_password('OwnerStrongPass123!'))
+
+            # Re-running with updated password stays idempotent
+            os.environ['DJANGO_SUPERUSER_PASSWORD'] = 'NewOwnerPass456!'
+            call_command('ensure_superuser')
+            owner.refresh_from_db()
+            self.assertTrue(owner.check_password('NewOwnerPass456!'))
