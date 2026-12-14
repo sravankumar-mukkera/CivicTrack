@@ -105,33 +105,18 @@ function Login({ onNavigate, isOfficerPortal = false }) {
           </button>
         </form>
 
-        <p className="auth-switch">
-          {isOfficerPortal ? (
-            <>
-              Are you a citizen resident?
-              <button
-                type="button"
-                className="text-link-btn"
-                onClick={() => onNavigate('/login')}
-              >
-                Resident Login
-              </button>
-            </>
-          ) : (
-            <>
-              Municipal officer?
-              <button
-                type="button"
-                className="text-link-btn"
-                onClick={() => onNavigate('/officer-login')}
-              >
-                Officer Login
-              </button>
-            </>
-          )}
-        </p>
-
-        {!isOfficerPortal && (
+        {isOfficerPortal ? (
+          <p className="auth-switch">
+            Are you a citizen resident?
+            <button
+              type="button"
+              className="text-link-btn"
+              onClick={() => onNavigate('/login')}
+            >
+              Resident Login
+            </button>
+          </p>
+        ) : (
           <p className="auth-switch">
             Don&apos;t have an account?
             <button
