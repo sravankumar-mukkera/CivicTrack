@@ -115,7 +115,7 @@ class AccountsAuthTests(APITestCase):
 
         login_res = self.client.post(
             self.login_url,
-            {'username': 'Vikram', 'password': 'StrongPassword123'},
+            {'username': 'vikram', 'password': 'StrongPassword123'},
             format='json',
         )
         self.assertEqual(login_res.status_code, status.HTTP_200_OK)

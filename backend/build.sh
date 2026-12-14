@@ -1,6 +1,2 @@
-#!/usr/bin/env bash
-set -o errexit
+python manage.py seed_issues --with-history --if-empty
 
-pip install -r requirements.txt
-python manage.py collectstatic --no-input
-python manage.py migrate

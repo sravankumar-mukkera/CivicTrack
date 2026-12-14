@@ -72,9 +72,19 @@ class Command(BaseCommand):
             action='store_true',
             help='Also create timeline updates and upvotes for seeded issues.',
         )
+        parser.add_argument(
+            '--if-empty',
+            action='store_true',
+            help='Seed only when the database has no issues and no officers yet.',
+        )
 
     def handle(self, *args, **options):
         with_history = options['with_history']
+        if options['if_empty'] and (
+            Issue.objects.exists() or User.objects.filter(role=User.Role.OFFICER).exists()
+        ):
+            self.stdout.write('Database already has issues or officers; skipping --if-empty seed.')
+            return
 
         ananya, created_a = User.objects.get_or_create(
             username='Ananya',

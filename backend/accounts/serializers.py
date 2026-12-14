@@ -125,7 +125,10 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         identifier = attrs.get(self.username_field, '').strip()
         if identifier and not User.objects.filter(username=identifier).exists():
-            matched_user = User.objects.filter(email__iexact=identifier).first()
+            matched_user = (
+                User.objects.filter(username__iexact=identifier).first()
+                or User.objects.filter(email__iexact=identifier).first()
+            )
             if matched_user:
                 attrs[self.username_field] = matched_user.username
 
