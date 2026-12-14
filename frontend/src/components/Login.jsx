@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useAuth } from '../context/useAuth';
 import RevealableInput from './RevealableInput';
 
-function Login({ onNavigate }) {
-  const { login, authNotice, clearAuthNotice } = useAuth();
+function Login({ onNavigate, isOfficerPortal = false }) {
+  const { login, logout, authNotice, clearAuthNotice } = useAuth();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,7 +22,19 @@ function Login({ onNavigate }) {
     setLoading(true);
     try {
       const profile = await login(identifier, password);
-      onNavigate(profile?.role === 'officer' ? '/officer' : '/dashboard');
+      const userIsOfficer = Boolean(
+        profile?.is_officer || profile?.role === 'officer' || profile?.user_type === 'officer'
+      );
+
+      if (isOfficerPortal && !userIsOfficer) {
+        await logout('');
+        setError(
+          'This account is a Resident account. Please sign in with an Officer account or use Resident Login.'
+        );
+        return;
+      }
+
+      onNavigate(userIsOfficer ? '/officer' : '/issues');
     } catch (err) {
       setError(err.message || 'Invalid credentials. Please try again.');
     } finally {
@@ -33,8 +45,15 @@ function Login({ onNavigate }) {
   return (
     <div className="auth-container">
       <div className="auth-card">
-        <h2>Welcome Back</h2>
-        <p>Sign in to your CivicTrack account</p>
+        {isOfficerPortal && (
+          <div className="officer-portal-pill">Municipal Officer Portal</div>
+        )}
+        <h2>{isOfficerPortal ? 'Officer Login' : 'Welcome Back'}</h2>
+        <p>
+          {isOfficerPortal
+            ? 'Sign in with your assigned municipal officer credentials'
+            : 'Sign in to your CivicTrack account'}
+        </p>
 
         {authNotice && (
           <div className="alert alert-info" role="status">
@@ -54,7 +73,9 @@ function Login({ onNavigate }) {
             label="Username or Email"
             fieldName="username or email"
             defaultVisible={true}
-            placeholder="Enter your username or email"
+            placeholder={
+              isOfficerPortal ? 'Enter officer username or email' : 'Enter your username or email'
+            }
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
             autoComplete="username"
@@ -76,20 +97,52 @@ function Login({ onNavigate }) {
           />
 
           <button type="submit" className="btn btn-primary btn-full" disabled={loading}>
-            {loading ? 'Signing in...' : 'Login'}
+            {loading
+              ? 'Signing in...'
+              : isOfficerPortal
+                ? 'Login as Officer'
+                : 'Login'}
           </button>
         </form>
 
         <p className="auth-switch">
-          Don&apos;t have an account?
-          <button
-            type="button"
-            className="text-link-btn"
-            onClick={() => onNavigate('/register')}
-          >
-            Register
-          </button>
+          {isOfficerPortal ? (
+            <>
+              Are you a citizen resident?
+              <button
+                type="button"
+                className="text-link-btn"
+                onClick={() => onNavigate('/login')}
+              >
+                Resident Login
+              </button>
+            </>
+          ) : (
+            <>
+              Municipal officer?
+              <button
+                type="button"
+                className="text-link-btn"
+                onClick={() => onNavigate('/officer-login')}
+              >
+                Officer Login
+              </button>
+            </>
+          )}
         </p>
+
+        {!isOfficerPortal && (
+          <p className="auth-switch">
+            Don&apos;t have an account?
+            <button
+              type="button"
+              className="text-link-btn"
+              onClick={() => onNavigate('/register')}
+            >
+              Register
+            </button>
+          </p>
+        )}
 
         <button
           type="button"

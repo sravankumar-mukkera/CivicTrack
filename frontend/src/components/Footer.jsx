@@ -30,7 +30,10 @@ function Footer({ onNavigate }) {
           ) : (
             <>
               <button type="button" onClick={() => onNavigate('/login')}>
-                Login
+                Resident Login
+              </button>
+              <button type="button" onClick={() => onNavigate('/officer-login')}>
+                Officer Login
               </button>
               <button type="button" onClick={() => onNavigate('/register')}>
                 Register

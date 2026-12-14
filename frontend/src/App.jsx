@@ -57,7 +57,9 @@ function App() {
   ];
 
   const effectivePath =
-    isUserLoaded && isAuthenticated && (pathname === '/login' || pathname === '/register')
+    isUserLoaded &&
+    isAuthenticated &&
+    (pathname === '/login' || pathname === '/officer-login' || pathname === '/register')
       ? isOfficer
         ? '/officer'
         : '/issues'
@@ -95,6 +97,8 @@ function App() {
     content = <HomePage onNavigate={navigate} />;
   } else if (effectivePath === '/login') {
     content = <Login onNavigate={navigate} />;
+  } else if (effectivePath === '/officer-login') {
+    content = <Login onNavigate={navigate} isOfficerPortal />;
   } else if (effectivePath === '/register') {
     content = <Register onNavigate={navigate} />;
   } else if (effectivePath === '/issues' || effectivePath === '/dashboard') {

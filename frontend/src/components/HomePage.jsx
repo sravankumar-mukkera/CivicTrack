@@ -100,6 +100,13 @@ function HomePage({ onNavigate }) {
                   >
                     Browse Public Issues
                   </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-lg"
+                    onClick={() => onNavigate('/officer-login')}
+                  >
+                    Officer Login
+                  </button>
                 </>
               )}
             </div>

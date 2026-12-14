@@ -65,7 +65,14 @@ function Navbar({ currentPath, onNavigate }) {
                 className="btn btn-outline btn-sm"
                 onClick={() => navigateTo('/login')}
               >
-                Login
+                Resident Login
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => navigateTo('/officer-login')}
+              >
+                Officer Login
               </button>
               <button
                 type="button"
