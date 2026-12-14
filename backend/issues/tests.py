@@ -1,10 +1,25 @@
+from io import BytesIO
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.urls import reverse
+from PIL import Image, ImageDraw
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from .models import Issue, IssueUpdate
+
+
+def make_test_image_file(name='IMG_20261214.jpg', size=(320, 240), fmt='JPEG', solid=False):
+    img = Image.new('RGB', size, color=(60, 70, 80))
+    if not solid:
+        draw = ImageDraw.Draw(img)
+        w, h = size
+        draw.rectangle([w // 10, h // 10, (w * 9) // 10, (h * 9) // 10], fill=(180, 140, 110))
+        draw.ellipse([w // 4, h // 4, (w * 3) // 4, (h * 3) // 4], fill=(40, 45, 55))
+    buf = BytesIO()
+    img.save(buf, format=fmt)
+    return SimpleUploadedFile(name, buf.getvalue(), content_type=f'image/{fmt.lower()}')
 
 User = get_user_model()
 
@@ -102,8 +117,9 @@ class IssuesWorkflowTests(APITestCase):
                 'status': 'resolved',
                 'severity': 4.1,
                 'distance_km': '1.25',
+                'image': make_test_image_file(),
             },
-            format='json',
+            format='multipart',
         )
         self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
         self.assertEqual(create_res.data['status'], Issue.Status.REPORTED)

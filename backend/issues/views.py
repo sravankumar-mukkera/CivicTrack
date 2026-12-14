@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.exceptions import NotAuthenticated, PermissionDenied, ValidationError
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -189,6 +190,7 @@ class LocationOptionsView(APIView):
 class IssueListCreateView(generics.ListCreateAPIView):
     serializer_class = IssueSerializer
     pagination_class = IssuePagination
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_queryset(self):
         queryset = (
@@ -336,6 +338,7 @@ class MyReportsView(generics.ListAPIView):
 class EditMyReportView(generics.UpdateAPIView):
     serializer_class = IssueSerializer
     permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_queryset(self):
         return Issue.objects.filter(created_by=self.request.user)

@@ -1,9 +1,11 @@
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from .models import Issue
+from .tests import make_test_image_file
 
 User = get_user_model()
 
@@ -103,8 +105,9 @@ class BugHuntTests(APITestCase):
             {
                 'title': 'Kondapur Main Road Pothole',
                 'category': 'Roads',
+                'image': make_test_image_file('pothole_kondapur.jpg'),
             },
-            format='json',
+            format='multipart',
         )
         self.assertEqual(hyd_res.status_code, status.HTTP_201_CREATED)
         self.assertEqual(hyd_res.data['country'], 'India')
@@ -121,8 +124,9 @@ class BugHuntTests(APITestCase):
             {
                 'title': 'Indiranagar 100ft Road Crater',
                 'category': 'Roads',
+                'image': make_test_image_file('crater_indiranagar.jpg'),
             },
-            format='json',
+            format='multipart',
         )
         self.assertEqual(blr_res.status_code, status.HTTP_201_CREATED)
         self.assertEqual(blr_res.data['assigned_to_username'], 'officer_blr')
@@ -156,3 +160,75 @@ class BugHuntTests(APITestCase):
         self.assertIn('Telangana', loc_res.data['states'])
         self.assertIn('Karnataka', loc_res.data['states'])
         self.assertIn('Indiranagar', loc_res.data['wards'])
+
+    def test_direct_image_upload_required_and_rejects_invalid_or_unrelated_files(self):
+        self.client.force_authenticate(user=self.resident1)
+        url = reverse('issue-list-create')
+
+        # Missing photo is rejected
+        no_photo = self.client.post(
+            url,
+            {'title': 'Deep pothole near bus stop', 'category': 'Roads'},
+            format='multipart',
+        )
+        self.assertEqual(no_photo.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('image', no_photo.data)
+
+        # Fake non-image binary is rejected
+        fake_file = SimpleUploadedFile('pothole.jpg', b'not-an-image', content_type='image/jpeg')
+        bad_bytes = self.client.post(
+            url,
+            {'title': 'Deep pothole near bus stop', 'category': 'Roads', 'image': fake_file},
+            format='multipart',
+        )
+        self.assertEqual(bad_bytes.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('image', bad_bytes.data)
+
+        # Too-small resolution (<200px) is rejected
+        tiny = make_test_image_file('IMG_small.jpg', size=(80, 80))
+        too_small = self.client.post(
+            url,
+            {'title': 'Deep pothole near bus stop', 'category': 'Roads', 'image': tiny},
+            format='multipart',
+        )
+        self.assertEqual(too_small.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('image', too_small.data)
+
+        # Blank/solid-color image is rejected
+        blank = make_test_image_file('IMG_blank.jpg', size=(320, 240), solid=True)
+        blank_res = self.client.post(
+            url,
+            {'title': 'Deep pothole near bus stop', 'category': 'Roads', 'image': blank},
+            format='multipart',
+        )
+        self.assertEqual(blank_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('image', blank_res.data)
+
+        # Explicitly unrelated or cross-category filename is rejected
+        selfie = make_test_image_file('my_selfie.jpg', size=(320, 240))
+        selfie_res = self.client.post(
+            url,
+            {'title': 'Deep pothole near bus stop', 'category': 'Roads', 'image': selfie},
+            format='multipart',
+        )
+        self.assertEqual(selfie_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('image', selfie_res.data)
+
+        wrong_cat = make_test_image_file('garbage_bin.jpg', size=(320, 240))
+        wrong_cat_res = self.client.post(
+            url,
+            {'title': 'Deep pothole near bus stop', 'category': 'Roads', 'image': wrong_cat},
+            format='multipart',
+        )
+        self.assertEqual(wrong_cat_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('image', wrong_cat_res.data)
+
+        # Valid camera-named photo succeeds and stores compressed data URL
+        valid = make_test_image_file('IMG_20261214.jpg', size=(320, 240))
+        ok_res = self.client.post(
+            url,
+            {'title': 'Deep pothole near bus stop', 'category': 'Roads', 'image': valid},
+            format='multipart',
+        )
+        self.assertEqual(ok_res.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(ok_res.data['imageUrl'].startswith('data:image/jpeg;base64,'))

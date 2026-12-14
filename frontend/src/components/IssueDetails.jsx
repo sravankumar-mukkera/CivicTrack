@@ -7,6 +7,7 @@ import {
   formatDate,
 } from '../constants/issues';
 import { useAuth } from '../context/useAuth';
+import PhotoUploadField from './PhotoUploadField';
 import { CategoryBadge, PriorityBadge, StatusBadge } from './StatusBadge';
 
 function IssueDetails({ issueId, initialEdit = false, onNavigate }) {
@@ -29,6 +30,7 @@ function IssueDetails({ issueId, initialEdit = false, onNavigate }) {
     imageUrl: '',
     is_sensitive: false,
   });
+  const [editImageFile, setEditImageFile] = useState(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [editFieldErrors, setEditFieldErrors] = useState({});
 
@@ -56,6 +58,7 @@ function IssueDetails({ issueId, initialEdit = false, onNavigate }) {
       imageUrl: data.imageUrl || data.image_url || '',
       is_sensitive: Boolean(data.is_sensitive),
     });
+    setEditImageFile(null);
   }, []);
 
   const refreshIssueData = useCallback(async () => {
@@ -144,15 +147,26 @@ function IssueDetails({ issueId, initialEdit = false, onNavigate }) {
     setSavingEdit(true);
 
     try {
-      const payload = {
-        title: editForm.title.trim(),
-        category: editForm.category,
-        ward: editForm.ward.trim(),
-        location: editForm.ward.trim(),
-        description: editForm.description.trim(),
-        imageUrl: editForm.imageUrl.trim() || null,
-        is_sensitive: editForm.is_sensitive,
-      };
+      let payload;
+      if (editImageFile) {
+        payload = new FormData();
+        payload.append('title', editForm.title.trim());
+        payload.append('category', editForm.category);
+        payload.append('ward', editForm.ward.trim());
+        payload.append('location', editForm.ward.trim());
+        payload.append('description', editForm.description.trim());
+        payload.append('is_sensitive', editForm.is_sensitive ? 'true' : 'false');
+        payload.append('image', editImageFile);
+      } else {
+        payload = {
+          title: editForm.title.trim(),
+          category: editForm.category,
+          ward: editForm.ward.trim(),
+          location: editForm.ward.trim(),
+          description: editForm.description.trim(),
+          is_sensitive: editForm.is_sensitive,
+        };
+      }
       const updated = await issuesApi.update(issue.id, payload);
       setIssue(updated);
       syncEditForm(updated);
@@ -391,24 +405,26 @@ function IssueDetails({ issueId, initialEdit = false, onNavigate }) {
               />
             </div>
 
-            <div className="form-group">
-              <label htmlFor="edit-image">Image URL (Optional)</label>
-              <input
-                id="edit-image"
-                type="url"
-                value={editForm.imageUrl}
-                onChange={(e) => {
-                  setEditForm((prev) => ({ ...prev, imageUrl: e.target.value }));
-                  setEditFieldErrors((prev) => ({ ...prev, imageUrl: '', image_url: '' }));
-                }}
-                disabled={savingEdit}
-              />
-              {(editFieldErrors.imageUrl || editFieldErrors.image_url) && (
-                <span className="field-error" role="alert">
-                  {editFieldErrors.imageUrl || editFieldErrors.image_url}
-                </span>
-              )}
-            </div>
+            <PhotoUploadField
+              id="edit-image-upload"
+              label="Replace Issue Photo (Optional)"
+              required={!editForm.imageUrl}
+              file={editImageFile}
+              existingUrl={editForm.imageUrl}
+              title={editForm.title}
+              category={editForm.category}
+              onChangeFile={setEditImageFile}
+              error={editFieldErrors.image || editFieldErrors.imageUrl || editFieldErrors.image_url}
+              onError={(msg) =>
+                setEditFieldErrors((prev) => ({
+                  ...prev,
+                  image: msg,
+                  imageUrl: '',
+                  image_url: '',
+                }))
+              }
+              disabled={savingEdit}
+            />
 
             <label className="checkbox-row">
               <input

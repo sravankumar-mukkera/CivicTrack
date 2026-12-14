@@ -1,5 +1,6 @@
 from django.utils import timezone
 from rest_framework import serializers
+from .image_utils import validate_and_encode_image_file, validate_image_url_or_data_uri
 from .models import Issue, IssueUpdate, Upvote
 
 LEGACY_CATEGORY_MAP = {
@@ -76,7 +77,13 @@ class BaseIssueSerializer(serializers.ModelSerializer):
 
 
 class IssueSerializer(BaseIssueSerializer):
-    imageUrl = serializers.URLField(source='image_url', required=False, allow_null=True, allow_blank=True)
+    image = serializers.FileField(write_only=True, required=False, allow_null=True)
+    imageUrl = serializers.CharField(
+        source='image_url',
+        required=False,
+        allow_null=True,
+        allow_blank=True,
+    )
 
     class Meta:
         model = Issue
@@ -90,6 +97,7 @@ class IssueSerializer(BaseIssueSerializer):
             'city',
             'ward',
             'location',
+            'image',
             'imageUrl',
             'severity',
             'distance_km',
@@ -123,6 +131,52 @@ class IssueSerializer(BaseIssueSerializer):
             'updated_at',
             'resolved_at',
         ]
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        uploaded_file = attrs.get('image')
+        title = attrs.get('title') or (self.instance.title if self.instance else '')
+        category = attrs.get('category') or (self.instance.category if self.instance else '')
+
+        if uploaded_file is not None:
+            try:
+                attrs['image_url'] = validate_and_encode_image_file(
+                    uploaded_file,
+                    title=title,
+                    category=category,
+                )
+            except ValueError as exc:
+                raise serializers.ValidationError({'image': str(exc)}) from exc
+        elif 'image_url' in attrs:
+            raw_url = attrs.get('image_url')
+            if raw_url:
+                try:
+                    attrs['image_url'] = validate_image_url_or_data_uri(
+                        raw_url,
+                        title=title,
+                        category=category,
+                    )
+                except ValueError as exc:
+                    raise serializers.ValidationError({'imageUrl': str(exc)}) from exc
+            elif self.instance is not None:
+                raise serializers.ValidationError({
+                    'image': 'A photo showing the civic issue is required.'
+                })
+
+        if self.instance is None and not attrs.get('image_url'):
+            raise serializers.ValidationError({
+                'image': 'Please upload a photo showing the civic issue.'
+            })
+
+        return attrs
+
+    def create(self, validated_data):
+        validated_data.pop('image', None)
+        return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        validated_data.pop('image', None)
+        return super().update(instance, validated_data)
 
 
 class OfficerIssueSerializer(BaseIssueSerializer):

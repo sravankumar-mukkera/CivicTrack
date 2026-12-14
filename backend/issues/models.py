@@ -46,7 +46,7 @@ class Issue(models.Model):
     city = models.CharField(max_length=100, blank=True, default='')
     ward = models.CharField(max_length=100, blank=True, default='')
     location = models.CharField(max_length=255, blank=True, default='')
-    image_url = models.URLField(blank=True, null=True)
+    image_url = models.TextField(blank=True, null=True)
     severity = models.FloatField(default=3.0)
     distance_km = models.DecimalField(max_digits=6, decimal_places=2, default=0)
 

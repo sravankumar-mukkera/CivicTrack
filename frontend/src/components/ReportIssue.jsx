@@ -3,6 +3,7 @@ import { issuesApi } from '../api/api';
 import { ISSUE_CATEGORIES } from '../constants/issues';
 import { useAuth } from '../context/useAuth';
 import AreaFields from './AreaFields';
+import PhotoUploadField from './PhotoUploadField';
 
 function ReportIssue({ onNavigate }) {
   const { user } = useAuth();
@@ -20,11 +21,11 @@ function ReportIssue({ onNavigate }) {
     city: user?.city || '',
     ward: user?.ward || '',
     description: '',
-    imageUrl: '',
     distance_km: '1.00',
     severity: '3.0',
     is_sensitive: false,
   });
+  const [imageFile, setImageFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -61,24 +62,28 @@ function ReportIssue({ onNavigate }) {
     setError('');
     setFieldErrors({});
 
+    if (!imageFile) {
+      setFieldErrors({
+        image: 'Please upload a photo showing the civic issue matching your title.',
+      });
+      return;
+    }
+
     setLoading(true);
     try {
-      const payload = {
-        title: formData.title.trim(),
-        category: formData.category,
-        country: formData.country.trim(),
-        state: formData.state.trim(),
-        city: formData.city.trim(),
-        ward: formData.ward.trim(),
-        location: formData.ward.trim() || formData.city.trim(),
-        description: formData.description.trim(),
-        severity: Number(formData.severity) || 3.0,
-        distance_km: Number(formData.distance_km || 0).toFixed(2),
-        is_sensitive: formData.is_sensitive,
-      };
-      if (formData.imageUrl.trim()) {
-        payload.imageUrl = formData.imageUrl.trim();
-      }
+      const payload = new FormData();
+      payload.append('title', formData.title.trim());
+      payload.append('category', formData.category);
+      payload.append('country', formData.country.trim());
+      payload.append('state', formData.state.trim());
+      payload.append('city', formData.city.trim());
+      payload.append('ward', formData.ward.trim());
+      payload.append('location', formData.ward.trim() || formData.city.trim());
+      payload.append('description', formData.description.trim());
+      payload.append('severity', String(Number(formData.severity) || 3.0));
+      payload.append('distance_km', Number(formData.distance_km || 0).toFixed(2));
+      payload.append('is_sensitive', formData.is_sensitive ? 'true' : 'false');
+      payload.append('image', imageFile);
 
       const created = await issuesApi.create(payload);
       onNavigate(`/issues/${created.id}`);
@@ -184,41 +189,37 @@ function ReportIssue({ onNavigate }) {
             fieldErrors={fieldErrors}
           />
 
-          <div className="form-row-2">
-            <div className="form-group">
-              <label htmlFor="issue-distance">Distance (km)</label>
-              <input
-                id="issue-distance"
-                type="number"
-                min="0"
-                max="500"
-                step="0.1"
-                value={formData.distance_km}
-                onChange={handleChange('distance_km')}
-                disabled={loading}
-              />
-              {fieldErrors.distance_km && (
-                <span className="field-error" role="alert">{fieldErrors.distance_km}</span>
-              )}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="issue-image-url">Photo URL (Optional)</label>
-              <input
-                id="issue-image-url"
-                type="url"
-                placeholder="https://example.com/issue-photo.jpg"
-                value={formData.imageUrl}
-                onChange={handleChange('imageUrl')}
-                disabled={loading}
-              />
-              {(fieldErrors.imageUrl || fieldErrors.image_url) && (
-                <span className="field-error" role="alert">
-                  {fieldErrors.imageUrl || fieldErrors.image_url}
-                </span>
-              )}
-            </div>
+          <div className="form-group">
+            <label htmlFor="issue-distance">Distance (km)</label>
+            <input
+              id="issue-distance"
+              type="number"
+              min="0"
+              max="500"
+              step="0.1"
+              value={formData.distance_km}
+              onChange={handleChange('distance_km')}
+              disabled={loading}
+            />
+            {fieldErrors.distance_km && (
+              <span className="field-error" role="alert">{fieldErrors.distance_km}</span>
+            )}
           </div>
+
+          <PhotoUploadField
+            id="issue-image-upload"
+            label="Issue Photo"
+            required
+            file={imageFile}
+            title={formData.title}
+            category={formData.category}
+            onChangeFile={setImageFile}
+            error={fieldErrors.image || fieldErrors.imageUrl || fieldErrors.image_url}
+            onError={(msg) =>
+              setFieldErrors((prev) => ({ ...prev, image: msg, imageUrl: '', image_url: '' }))
+            }
+            disabled={loading}
+          />
 
           <div className="form-group">
             <label htmlFor="issue-description">Description (Optional)</label>

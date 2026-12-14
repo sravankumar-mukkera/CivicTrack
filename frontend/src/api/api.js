@@ -148,8 +148,9 @@ export async function apiRequest(endpoint, options = {}) {
   const cleanEndpoint = endpoint.replace(/^\/+/, '');
   const token = auth ? getAccessToken() : undefined;
 
+  const isFormData = rest.body instanceof FormData;
   const requestHeaders = {
-    'Content-Type': 'application/json',
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...headers,
   };
 
@@ -254,7 +255,7 @@ export const issuesApi = {
   create(payload) {
     return apiRequest('issues/', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: payload instanceof FormData ? payload : JSON.stringify(payload),
     });
   },
   mine() {
@@ -263,7 +264,7 @@ export const issuesApi = {
   update(id, payload) {
     return apiRequest(`issues/${id}/edit/`, {
       method: 'PATCH',
-      body: JSON.stringify(payload),
+      body: payload instanceof FormData ? payload : JSON.stringify(payload),
     });
   },
   withdraw(id) {
