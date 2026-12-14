@@ -80,25 +80,23 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         with_history = options['with_history']
-        if options['if_empty'] and (
-            Issue.objects.exists() or User.objects.filter(role=User.Role.OFFICER).exists()
-        ):
-            self.stdout.write('Database already has issues or officers; skipping --if-empty seed.')
-            return
 
-        ananya, created_a = User.objects.get_or_create(
-            username='Ananya',
-            defaults={
-                'email': 'ananya@civictrack.local',
-                'first_name': 'Ananya',
-                'last_name': 'Rao',
-                'role': User.Role.RESIDENT,
-                'country': 'India',
-                'state': 'Telangana',
-                'city': 'Hyderabad',
-                'ward': 'Kondapur',
-            },
-        )
+        ananya = User.objects.filter(username__iexact='Ananya').first()
+        created_a = False
+        if not ananya:
+            ananya, created_a = User.objects.get_or_create(
+                username='Ananya',
+                defaults={
+                    'email': 'ananya@civictrack.local',
+                    'first_name': 'Ananya',
+                    'last_name': 'Rao',
+                    'role': User.Role.RESIDENT,
+                    'country': 'India',
+                    'state': 'Telangana',
+                    'city': 'Hyderabad',
+                    'ward': 'Kondapur',
+                },
+            )
         if not ananya.country:
             ananya.country = 'India'
             ananya.state = 'Telangana'
@@ -109,19 +107,22 @@ class Command(BaseCommand):
             ananya.set_password('secret123')
             ananya.save()
 
-        vikram, created_v = User.objects.get_or_create(
-            username='Vikram',
-            defaults={
-                'email': 'vikram@civictrack.local',
-                'first_name': 'Vikram',
-                'last_name': 'Nair',
-                'role': User.Role.OFFICER,
-                'country': 'India',
-                'state': 'Telangana',
-                'city': 'Hyderabad',
-                'department': 'Public Works',
-            },
-        )
+        vikram = User.objects.filter(username__iexact='Vikram').first()
+        created_v = False
+        if not vikram:
+            vikram, created_v = User.objects.get_or_create(
+                username='Vikram',
+                defaults={
+                    'email': 'vikram@civictrack.local',
+                    'first_name': 'Vikram',
+                    'last_name': 'Nair',
+                    'role': User.Role.OFFICER,
+                    'country': 'India',
+                    'state': 'Telangana',
+                    'city': 'Hyderabad',
+                    'department': 'Public Works',
+                },
+            )
         if not vikram.country:
             vikram.country = 'India'
             vikram.state = 'Telangana'
@@ -130,6 +131,10 @@ class Command(BaseCommand):
         if created_v or not vikram.has_usable_password():
             vikram.set_password('secret123')
             vikram.save()
+
+        if options['if_empty'] and Issue.objects.filter(is_seeded=True).exists():
+            self.stdout.write('Seeded issues already exist; skipping --if-empty seed.')
+            return
 
         deleted_count, _ = Issue.objects.filter(is_seeded=True).delete()
         if deleted_count:
