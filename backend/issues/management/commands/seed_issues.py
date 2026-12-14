@@ -1,3 +1,4 @@
+import os
 from datetime import timedelta
 from decimal import Decimal
 from django.contrib.auth import get_user_model
@@ -6,6 +7,46 @@ from django.utils import timezone
 from issues.models import Issue, IssueUpdate, Upvote
 
 User = get_user_model()
+
+ISSUE_IMAGE_BASE_URL = os.environ.get(
+    'ISSUE_IMAGE_BASE_URL',
+    'https://civic-track-alpha.vercel.app/images/issues',
+).rstrip('/')
+
+TITLE_KEYWORD_IMAGE_MAP = [
+    ('pothole', 'pothole.jpg'),
+    ('cracked asphalt', 'cracked-asphalt.jpg'),
+    ('speed breaker', 'speed-breaker.jpg'),
+    ('manhole cover', 'sunken-manhole.jpg'),
+    ('garbage bin', 'overflowing-bin.jpg'),
+    ('waste pile', 'waste-pile.jpg'),
+    ('street sweeping', 'street-litter.jpg'),
+    ('waste container', 'damaged-container.jpg'),
+    ('street light pole', 'dead-streetlight.jpg'),
+    ('flickering led', 'flickering-lamp.jpg'),
+    ('pedestrian crossing', 'dark-crossing.jpg'),
+    ('lamp wiring', 'lamp-wiring.jpg'),
+    ('stormwater drain', 'clogged-drain.jpg'),
+    ('waterlogging', 'waterlogging.jpg'),
+    ('drain slab', 'broken-drain-slab.jpg'),
+    ('sewage overflow', 'sewage-overflow.jpg'),
+]
+
+CATEGORY_DEFAULT_IMAGE_MAP = {
+    Issue.Category.ROADS: 'pothole.jpg',
+    Issue.Category.SANITATION: 'overflowing-bin.jpg',
+    Issue.Category.STREET_LIGHTING: 'dead-streetlight.jpg',
+    Issue.Category.DRAINAGE: 'clogged-drain.jpg',
+}
+
+
+def get_image_url_for_issue(title, category):
+    lowered = (title or '').lower()
+    for keyword, filename in TITLE_KEYWORD_IMAGE_MAP:
+        if keyword in lowered:
+            return f'{ISSUE_IMAGE_BASE_URL}/{filename}'
+    fallback = CATEGORY_DEFAULT_IMAGE_MAP.get(category, 'pothole.jpg')
+    return f'{ISSUE_IMAGE_BASE_URL}/{fallback}'
 
 WARDS = [
     'Begumpet',
@@ -133,7 +174,18 @@ class Command(BaseCommand):
             vikram.save()
 
         if options['if_empty'] and Issue.objects.filter(is_seeded=True).exists():
-            self.stdout.write('Seeded issues already exist; skipping --if-empty seed.')
+            legacy_issues = Issue.objects.filter(
+                is_seeded=True,
+                image_url__contains='picsum.photos',
+            )
+            updated_images = 0
+            for issue in legacy_issues:
+                issue.image_url = get_image_url_for_issue(issue.title, issue.category)
+                issue.save(update_fields=['image_url'])
+                updated_images += 1
+            self.stdout.write(
+                f'Seeded issues already exist (updated {updated_images} legacy image URLs); skipping --if-empty seed.'
+            )
             return
 
         deleted_count, _ = Issue.objects.filter(is_seeded=True).delete()
@@ -202,7 +254,7 @@ class Command(BaseCommand):
                     city='Hyderabad',
                     ward=ward,
                     location=f'{ward} Main Road',
-                    image_url=f'https://picsum.photos/seed/civictrack-{global_index}/800/450',
+                    image_url=get_image_url_for_issue(title, category),
                     severity=severity_val,
                     distance_km=distance_val,
                     status=status_val,
