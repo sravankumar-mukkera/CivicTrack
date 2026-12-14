@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -33,6 +34,75 @@ class AccountsAuthTests(APITestCase):
         dup_res = self.client.post(self.register_url, payload, format='json')
         self.assertEqual(dup_res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('username', dup_res.data)
+
+    @override_settings(OFFICER_INVITE_CODE='SECRET-CIVIC-99')
+    def test_officer_registration_requires_valid_secret_code_and_department(self):
+        # Wrong invite code is rejected
+        bad_code_res = self.client.post(
+            self.register_url,
+            {
+                'username': 'fake_officer',
+                'password': 'StrongPassword123',
+                'register_as_officer': True,
+                'officer_code': 'WRONG-CODE',
+                'department': 'Roads',
+            },
+            format='json',
+        )
+        self.assertEqual(bad_code_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('officer_code', bad_code_res.data)
+        self.assertFalse(User.objects.filter(username='fake_officer').exists())
+
+        # Valid code without department is rejected
+        no_dept_res = self.client.post(
+            self.register_url,
+            {
+                'username': 'missing_dept',
+                'password': 'StrongPassword123',
+                'register_as_officer': True,
+                'officer_code': 'SECRET-CIVIC-99',
+            },
+            format='json',
+        )
+        self.assertEqual(no_dept_res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('department', no_dept_res.data)
+
+        # Valid code + department + area creates an Officer
+        ok_res = self.client.post(
+            self.register_url,
+            {
+                'username': 'real_officer',
+                'password': 'StrongPassword123',
+                'register_as_officer': True,
+                'officer_code': 'SECRET-CIVIC-99',
+                'department': 'Roads',
+                'country': 'India',
+                'state': 'Telangana',
+                'city': 'Hyderabad',
+            },
+            format='json',
+        )
+        self.assertEqual(ok_res.status_code, status.HTTP_201_CREATED)
+        officer = User.objects.get(username='real_officer')
+        self.assertEqual(officer.role, User.Role.OFFICER)
+        self.assertEqual(officer.department, 'Roads')
+        self.assertEqual(officer.city, 'Hyderabad')
+
+        # Attempting to inject role='officer' without invite code creates a Resident
+        inject_res = self.client.post(
+            self.register_url,
+            {
+                'username': 'sneaky_user',
+                'password': 'StrongPassword123',
+                'role': 'officer',
+                'department': 'Roads',
+            },
+            format='json',
+        )
+        self.assertEqual(inject_res.status_code, status.HTTP_201_CREATED)
+        sneaky = User.objects.get(username='sneaky_user')
+        self.assertEqual(sneaky.role, User.Role.RESIDENT)
+        self.assertIsNone(sneaky.department)
 
     def test_login_logout_blacklists_refresh_token_and_profile_fields(self):
         User.objects.create_user(

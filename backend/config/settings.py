@@ -235,3 +235,10 @@ SIMPLE_JWT = {
 
 # Custom User Model
 AUTH_USER_MODEL = 'accounts.User'
+
+# Secret invite code required to register an Officer account via /register.
+# In production (DEBUG=False), set OFFICER_INVITE_CODE explicitly in environment variables.
+OFFICER_INVITE_CODE = os.environ.get(
+    'OFFICER_INVITE_CODE',
+    'CIVIC-OFFICER-2026' if DEBUG else '',
+).strip()

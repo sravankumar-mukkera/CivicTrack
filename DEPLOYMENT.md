@@ -19,6 +19,7 @@ This guide explains how to deploy the Django REST backend on **Render** (with Po
    - `CORS_ALLOWED_ORIGINS`: your production Vercel URL (for example `https://civictrack.vercel.app`)
    - `CORS_ALLOW_VERCEL_PREVIEWS`: `True` (optional, allows `*.vercel.app` preview deployments)
    - `CSRF_TRUSTED_ORIGINS`: `https://civictrack.vercel.app,https://your-backend.onrender.com`
+   - `OFFICER_INVITE_CODE`: a private secret code allowing authorized staff to register as Officers on `/register`
 4. Wait for the first deploy to finish and verify `https://your-backend.onrender.com/health/` returns `{"status": "ok", "service": "CivicTrack API"}` and `https://your-backend.onrender.com/api/issues/` returns `200 OK`.
 5. (Optional) Seed the 54 sample issues + demo accounts (`Ananya` / `Vikram`, password `secret123`) or create a superuser from the Render Shell:
    ```bash
