@@ -258,7 +258,7 @@ function ReportIssue({ onNavigate }) {
               Cancel
             </button>
             <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? 'Verifying Photo & Submitting...' : 'Submit Report'}
+              {loading ? 'Submitting Report...' : 'Submit Report'}
             </button>
           </div>
         </form>
