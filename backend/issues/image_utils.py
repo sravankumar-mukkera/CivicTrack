@@ -1,11 +1,18 @@
 import base64
 from io import BytesIO
+import json
+import logging
 from pathlib import Path
 import re
+import urllib.error
+import urllib.request
 
+from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import URLValidator
 from PIL import Image, ImageOps, ImageStat, UnidentifiedImageError
+
+logger = logging.getLogger(__name__)
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MIN_IMAGE_DIMENSION = 200
@@ -142,6 +149,113 @@ def validate_filename_relevance(filename, title='', category=''):
         )
 
 
+def _parse_gemini_json(text):
+    cleaned = (text or '').strip()
+    if cleaned.startswith('```'):
+        cleaned = re.sub(r'^```(?:json)?\s*|\s*```$', '', cleaned, flags=re.IGNORECASE | re.DOTALL).strip()
+    return json.loads(cleaned)
+
+
+def verify_image_matches_issue_with_gemini(encoded_jpeg_base64, title='', category=''):
+    """Use Gemini Vision API when GEMINI_API_KEY is configured to reject unrelated photos."""
+    api_key = (getattr(settings, 'GEMINI_API_KEY', '') or '').strip()
+    if not api_key:
+        return
+
+    model = (getattr(settings, 'GEMINI_VISION_MODEL', '') or 'gemini-2.5-flash').strip()
+    strict = bool(getattr(settings, 'GEMINI_VISION_STRICT', False))
+    endpoint = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
+
+    prompt = (
+        'You are moderating citizen civic-issue reports for a municipal app called CivicTrack. '
+        f'The citizen entered Report Title: "{title or "Civic issue"}" and Category: "{category or "Other"}". '
+        'Inspect the attached photo and decide whether it plausibly depicts a real-world civic/municipal '
+        'infrastructure, street, utility, sanitation, drainage, lighting, or public-area issue related to '
+        'that title and category. '
+        'Return matches=false if the photo clearly shows an unrelated subject such as a consumer product '
+        '(e.g. AirTag, phone, gadget), selfie/portrait, meme, screenshot, pet/animal only, indoor room, '
+        'document, blank image, or a completely different category (for example trash bins for a pothole report). '
+        'Respond ONLY with JSON: {"matches": true or false, "reason": "one short sentence for the user"}.'
+    )
+
+    body = json.dumps(
+        {
+            'contents': [
+                {
+                    'parts': [
+                        {'text': prompt},
+                        {
+                            'inline_data': {
+                                'mime_type': 'image/jpeg',
+                                'data': encoded_jpeg_base64,
+                            }
+                        },
+                    ]
+                }
+            ],
+            'generationConfig': {
+                'responseMimeType': 'application/json',
+                'temperature': 0.1,
+            },
+        }
+    ).encode('utf-8')
+
+    req = urllib.request.Request(
+        endpoint,
+        data=body,
+        method='POST',
+        headers={
+            'Content-Type': 'application/json',
+            'x-goog-api-key': api_key,
+        },
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            payload = json.loads(resp.read().decode('utf-8'))
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
+        logger.warning('Gemini Vision verification skipped due to request error: %s', exc)
+        if strict:
+            raise ValueError(
+                'Could not verify the photo against your report title right now. Please try again.'
+            ) from exc
+        return
+
+    if payload.get('promptFeedback', {}).get('blockReason'):
+        raise ValueError(
+            'This photo could not be accepted. Please upload a clear civic issue photo matching your title.'
+        )
+
+    candidates = payload.get('candidates') or []
+    if not candidates:
+        if strict:
+            raise ValueError('Photo verification returned no result. Please upload a clearer photo.')
+        return
+
+    parts = candidates[0].get('content', {}).get('parts') or []
+    raw_text = ''.join(part.get('text', '') for part in parts if isinstance(part, dict))
+    if not raw_text:
+        return
+
+    try:
+        verdict = _parse_gemini_json(raw_text)
+    except (ValueError, TypeError):
+        logger.warning('Unexpected non-JSON Gemini Vision response: %s', raw_text[:200])
+        return
+
+    if verdict.get('matches') is False:
+        reason = (verdict.get('reason') or '').strip()
+        if reason:
+            raise ValueError(
+                f'Uploaded photo does not match your report: {reason} '
+                'Please upload a real photo of the reported issue.'
+            )
+        raise ValueError(
+            'Uploaded photo does not appear to match the reported title and category. '
+            'Please upload a relevant photo.'
+        )
+
+
 def _decode_and_compress_image(raw_bytes, filename='', title='', category=''):
     if len(raw_bytes) > MAX_IMAGE_BYTES:
         raise ValueError('Image file must be 5 MB or smaller.')
@@ -182,6 +296,11 @@ def _decode_and_compress_image(raw_bytes, filename='', title='', category=''):
             out = BytesIO()
             rgb_img.save(out, format='JPEG', quality=82, optimize=True)
             encoded = base64.b64encode(out.getvalue()).decode('ascii')
+            verify_image_matches_issue_with_gemini(
+                encoded,
+                title=title,
+                category=category,
+            )
             return f'data:image/jpeg;base64,{encoded}'
     except ValueError:
         raise

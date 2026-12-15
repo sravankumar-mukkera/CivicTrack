@@ -1,5 +1,10 @@
+import json
+from unittest.mock import MagicMock, patch
+import urllib.error
+
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -232,3 +237,99 @@ class BugHuntTests(APITestCase):
         )
         self.assertEqual(ok_res.status_code, status.HTTP_201_CREATED)
         self.assertTrue(ok_res.data['imageUrl'].startswith('data:image/jpeg;base64,'))
+
+    def test_gemini_vision_rejects_unrelated_photo_and_allows_matching_photo(self):
+        self.client.force_authenticate(user=self.resident1)
+        url = reverse('issue-list-create')
+
+        def make_gemini_response(verdict_dict):
+            resp = MagicMock()
+            resp.read.return_value = json.dumps(
+                {
+                    'candidates': [
+                        {
+                            'content': {
+                                'parts': [{'text': json.dumps(verdict_dict)}]
+                            }
+                        }
+                    ]
+                }
+            ).encode('utf-8')
+            cm = MagicMock()
+            cm.__enter__.return_value = resp
+            cm.__exit__.return_value = False
+            return cm
+
+        with override_settings(GEMINI_API_KEY='test-gemini-key'):
+            # Unrelated object (e.g. Apple AirTag) is rejected by Gemini Vision
+            with patch(
+                'issues.image_utils.urllib.request.urlopen',
+                return_value=make_gemini_response(
+                    {
+                        'matches': False,
+                        'reason': 'Photo shows an Apple AirTag rather than a road pothole.',
+                    }
+                ),
+            ):
+                bad_res = self.client.post(
+                    url,
+                    {
+                        'title': 'A large pothole in the KU main Center',
+                        'category': 'Roads',
+                        'image': make_test_image_file('download.jpg', size=(320, 240)),
+                    },
+                    format='multipart',
+                )
+            self.assertEqual(bad_res.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertIn('image', bad_res.data)
+            self.assertIn('AirTag', str(bad_res.data['image'][0]))
+
+            # Matching pothole photo succeeds
+            with patch(
+                'issues.image_utils.urllib.request.urlopen',
+                return_value=make_gemini_response(
+                    {
+                        'matches': True,
+                        'reason': 'Photo shows a large pothole on an asphalt road.',
+                    }
+                ),
+            ):
+                good_res = self.client.post(
+                    url,
+                    {
+                        'title': 'A large pothole in the KU main Center',
+                        'category': 'Roads',
+                        'image': make_test_image_file('IMG_20261215.jpg', size=(320, 240)),
+                    },
+                    format='multipart',
+                )
+            self.assertEqual(good_res.status_code, status.HTTP_201_CREATED)
+
+            # Outage fail-safe vs strict mode
+            with patch(
+                'issues.image_utils.urllib.request.urlopen',
+                side_effect=urllib.error.URLError('timeout'),
+            ):
+                with override_settings(GEMINI_VISION_STRICT=True):
+                    strict_res = self.client.post(
+                        url,
+                        {
+                            'title': 'Pothole',
+                            'category': 'Roads',
+                            'image': make_test_image_file('IMG_1.jpg', size=(320, 240)),
+                        },
+                        format='multipart',
+                    )
+                    self.assertEqual(strict_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+                with override_settings(GEMINI_VISION_STRICT=False):
+                    fallback_res = self.client.post(
+                        url,
+                        {
+                            'title': 'Pothole',
+                            'category': 'Roads',
+                            'image': make_test_image_file('IMG_2.jpg', size=(320, 240)),
+                        },
+                        format='multipart',
+                    )
+                    self.assertEqual(fallback_res.status_code, status.HTTP_201_CREATED)

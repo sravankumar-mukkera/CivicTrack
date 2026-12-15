@@ -242,3 +242,12 @@ OFFICER_INVITE_CODE = os.environ.get(
     'OFFICER_INVITE_CODE',
     'CIVIC-OFFICER-2026' if DEBUG else '',
 ).strip()
+
+# Optional Google Gemini Vision API key to verify uploaded issue photos match report title/category.
+GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '').strip()
+GEMINI_VISION_MODEL = os.environ.get('GEMINI_VISION_MODEL', 'gemini-2.5-flash').strip()
+GEMINI_VISION_STRICT = os.environ.get('GEMINI_VISION_STRICT', 'False').lower() in (
+    'true',
+    '1',
+    'yes',
+)
